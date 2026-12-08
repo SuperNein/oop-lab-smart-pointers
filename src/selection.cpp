@@ -1,4 +1,3 @@
-
 #include "selection.hpp"
 
 #include <utility>
@@ -21,20 +20,17 @@ Selection::Selection(Selection&& other) noexcept
       capacity_(std::exchange(other.capacity_, 0)) {}
 
 Selection& Selection::operator=(const Selection& other) {
-    if (this != &other) {
-        Selection tmp(other);
-        swap(*this, tmp);
-    }
+    Selection tmp(other);
+
+    swap(*this, tmp);
 
     return *this;
 }
 
 Selection& Selection::operator=(Selection&& other) noexcept {
-    if (this != &other) {
-        data_ = std::move(other.data_);
-        size_ = std::exchange(other.size_, 0);
-        capacity_ = std::exchange(other.capacity_, 0);
-    }
+    Selection tmp(std::move(other));
+
+    swap(*this, tmp);
 
     return *this;
 }

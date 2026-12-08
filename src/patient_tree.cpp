@@ -23,10 +23,10 @@ PatientTree::PatientTree(PatientTree&& other) noexcept
 PatientTree& PatientTree::operator=(
     PatientTree&& other
 ) noexcept {
-    if (this != &other) {
-        root_ = std::move(other.root_);
-        size_ = std::exchange(other.size_, 0);
-    }
+    PatientTree tmp(std::move(other));
+
+    root_.swap(tmp.root_);
+    std::swap(size_, tmp.size_);
 
     return *this;
 }
@@ -63,19 +63,26 @@ bool PatientTree::insert_node(
 std::weak_ptr<const Patient> PatientTree::find(
     const Patient& key
 ) const {
-    const Node* current = root_.get();
+    return find_node(root_, key);
+}
 
-    while (current) {
-        if (key < *current->data_) {
-            current = current->left_.get();
-        } else if (*current->data_ < key) {
-            current = current->right_.get();
-        } else {
-            return current->data_;
-        }
+std::weak_ptr<const Patient> PatientTree::find_node(
+    const std::unique_ptr<Node>& node,
+    const Patient& key
+) {
+    if (!node) {
+        return {};
     }
 
-    return {};
+    if (key < *node->data_) {
+        return find_node(node->left_, key);
+    }
+
+    if (*node->data_ < key) {
+        return find_node(node->right_, key);
+    }
+
+    return node->data_;
 }
 
 bool PatientTree::remove(const Patient& key) {
@@ -151,53 +158,68 @@ bool PatientTree::empty() const noexcept {
 }
 
 std::size_t PatientTree::height() const noexcept {
-    return node_height(root_.get());
+    return node_height(root_);
 }
 
 std::size_t PatientTree::node_height(
-    const Node* node
+    const std::unique_ptr<Node>& node
 ) noexcept {
     if (!node) {
         return 0;
     }
 
     return 1 + std::max(
-        node_height(node->left_.get()),
-        node_height(node->right_.get())
+        node_height(node->left_),
+        node_height(node->right_)
     );
 }
 
 void PatientTree::traverse(
-    const Node* node,
+    const std::unique_ptr<Node>& node,
     Selection& result,
-    const Criterion* criterion,
     bool reverse
 ) {
     if (!node) {
         return;
     }
 
-    const Node* first = reverse
-        ? node->right_.get()
-        : node->left_.get();
+    const auto& first = reverse
+        ? node->right_
+        : node->left_;
 
-    const Node* second = reverse
-        ? node->left_.get()
-        : node->right_.get();
+    const auto& second = reverse
+        ? node->left_
+        : node->right_;
 
-    traverse(first, result, criterion, reverse);
+    traverse(first, result, reverse);
 
-    if (!criterion || criterion->matches(*node->data_)) {
+    result.add(node->data_);
+
+    traverse(second, result, reverse);
+}
+
+void PatientTree::select_node(
+    const std::unique_ptr<Node>& node,
+    Selection& result,
+    const Criterion& criterion
+) {
+    if (!node) {
+        return;
+    }
+
+    select_node(node->left_, result, criterion);
+
+    if (criterion.matches(*node->data_)) {
         result.add(node->data_);
     }
 
-    traverse(second, result, criterion, reverse);
+    select_node(node->right_, result, criterion);
 }
 
 Selection PatientTree::inorder() const {
     Selection result;
 
-    traverse(root_.get(), result, nullptr, false);
+    traverse(root_, result, false);
 
     return result;
 }
@@ -205,7 +227,7 @@ Selection PatientTree::inorder() const {
 Selection PatientTree::reverse_inorder() const {
     Selection result;
 
-    traverse(root_.get(), result, nullptr, true);
+    traverse(root_, result, true);
 
     return result;
 }
@@ -215,7 +237,7 @@ Selection PatientTree::select(
 ) const {
     Selection result;
 
-    traverse(root_.get(), result, &criterion, false);
+    select_node(root_, result, criterion);
 
     return result;
 }

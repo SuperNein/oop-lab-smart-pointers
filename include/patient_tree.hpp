@@ -47,18 +47,28 @@ private:
         const Patient& key
     );
 
+    static std::weak_ptr<const Patient> find_node(
+        const std::unique_ptr<Node>& node,
+        const Patient& key
+    );
+
     static std::shared_ptr<const Patient> extract_min(
         std::unique_ptr<Node>& node
     ) noexcept;
 
     static std::size_t node_height(
-        const Node* node
+        const std::unique_ptr<Node>& node
     ) noexcept;
 
     static void traverse(
-        const Node* node,
+        const std::unique_ptr<Node>& node,
         Selection& result,
-        const Criterion* criterion,
         bool reverse
+    );
+
+    static void select_node(
+        const std::unique_ptr<Node>& node,
+        Selection& result,
+        const Criterion& criterion
     );
 };
